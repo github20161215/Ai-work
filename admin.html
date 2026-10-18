@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 办公助手 - 后台管理</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f0f2f5; height: 100vh; display: flex; overflow: hidden; }
+
+  /* ===== 左侧菜单 ===== */
+  .sidebar { width: 220px; min-width: 220px; background: #001529; color: #fff; display: flex; flex-direction: column; }
+  .logo { padding: 20px 16px; font-size: 17px; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .logo small { display: block; font-size: 11px; font-weight: normal; color: #8ea6c0; margin-top: 4px; }
+  .menu { flex: 1; padding: 12px 0; overflow-y: auto; }
+  .menu-group { padding: 10px 16px 4px; font-size: 11px; color: #6b7f95; text-transform: uppercase; }
+  .menu-item { padding: 11px 20px; cursor: pointer; font-size: 14px; color: #c4d0dc; display: flex; align-items: center; gap: 10px; border-left: 3px solid transparent; transition: all .15s; }
+  .menu-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .menu-item.active { background: #1677ff; color: #fff; border-left-color: #69b1ff; }
+  .menu-item .icon { width: 18px; text-align: center; }
+  .badge { margin-left: auto; background: #ff4d4f; color: #fff; font-size: 11px; border-radius: 10px; padding: 1px 7px; }
+  .badge:empty { display: none; }
+  .sidebar-footer { padding: 12px 16px; font-size: 11px; color: #6b7f95; border-top: 1px solid rgba(255,255,255,.08); }
+
+  /* ===== 右侧主区 (留宽) ===== */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; padding: 0 24px; gap: 12px; }
+  .topbar h2 { font-size: 16px; color: #1f2937; flex: 1; }
+  .sys-chip { font-size: 12px; color: #6b7280; background: #f3f4f6; border-radius: 14px; padding: 4px 12px; }
+  .sys-chip b { color: #1677ff; }
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+  .panel { display: none; max-width: 1600px; }
+  .panel.active { display: block; }
+  .card { background: #fff; border-radius: 10px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 16px; }
+  .card h3 { font-size: 14px; color: #374151; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .stat { background: #fff; border-radius: 10px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .stat .num { font-size: 26px; font-weight: bold; color: #1f2937; }
+  .stat .label { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .stat.hl .num { color: #ff4d4f; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 9px 12px; background: #f8fafc; color: #4b5563; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; color: #374151; vertical-align: top; }
+  tr:hover td { background: #f8fbff; }
+  .tag { display: inline-block; font-size: 11px; border-radius: 4px; padding: 2px 8px; white-space: nowrap; }
+  .tag.high, .tag.need_human { background: #fee2e2; color: #dc2626; }
+  .tag.normal, .tag.waiting { background: #fef3c7; color: #b45309; }
+  .tag.low, .tag.sent, .tag.replied { background: #d1fae5; color: #059669; }
+  .tag.rejected, .tag.closed { background: #e5e7eb; color: #6b7280; }
+  .tag.drafting { background: #dbeafe; color: #2563eb; }
+
+  button { border: none; border-radius: 6px; padding: 7px 16px; font-size: 13px; cursor: pointer; transition: .15s; }
+  .btn-primary { background: #1677ff; color: #fff; }
+  .btn-primary:hover { background: #4096ff; }
+  .btn-ok { background: #16a34a; color: #fff; }
+  .btn-ok:hover { background: #22c55e; }
+  .btn-no { background: #fff; color: #dc2626; border: 1px solid #fca5a5; }
+  .btn-no:hover { background: #fef2f2; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  label { display: block; font-size: 12px; color: #6b7280; margin: 10px 0 4px; }
+  input, textarea, select { width: 100%; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 10px; font-size: 13px; font-family: inherit; }
+  input:focus, textarea:focus { outline: none; border-color: #1677ff; }
+  textarea { resize: vertical; min-height: 80px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .toast { position: fixed; top: 20px; right: 20px; background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; opacity: 0; transition: .3s; z-index: 99; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .muted { color: #9ca3af; font-size: 12px; }
+  pre.body { white-space: pre-wrap; word-break: break-all; font-family: inherit; font-size: 12px; color: #4b5563; max-width: 420px; }
+  .actions-cell { display: flex; gap: 6px; }
+
+  /* ===== AI 测评: 柱状图 / 明细 ===== */
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding: 6px 2px 0; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bar { width: 60%; max-width: 46px; background: linear-gradient(180deg,#4096ff,#1677ff); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .bar-v { font-size: 10px; color: #6b7280; margin-bottom: 3px; white-space: nowrap; }
+  .bar-x { font-size: 10px; color: #9ca3af; margin-top: 5px; white-space: nowrap; }
+  .mono { font-variant-numeric: tabular-nums; }
+  .cost { color: #d4380d; font-weight: 600; }
+  .filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .filter-bar input, .filter-bar select { width: auto; min-width: 110px; }
+  .pager { display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+  .pager .muted { margin-right: auto; }
+  tr.unread-row td { background: #f3f8ff; }
+  tr.unread-row:hover td { background: #e8f2ff; }
+</style>
+</head>
+<body>
+
+<!-- ================= 左侧功能菜单 ================= -->
+<div class="sidebar">
+  <div class="logo">🤖 AI 办公助手<small>AI-Work Admin v0.1</small></div>
+  <div class="menu" id="menu">
+    <div class="menu-group">邮件中心</div>
+    <div class="menu-item active" data-panel="dashboard" onclick="go(this,'dashboard')"><span class="icon">📊</span>工作台</div>
+    <div class="menu-item" data-panel="inbox" onclick="go(this,'inbox')"><span class="icon">📥</span>收件箱 <span class="badge" id="bdg-inbox"></span></div>
+    <div class="menu-item" data-panel="compose" onclick="go(this,'compose')"><span class="icon">✍️</span>发信</div>
+    <div class="menu-group">系统设置</div>
+    <div class="menu-item" data-panel="mailbox" onclick="go(this,'mailbox')"><span class="icon">📮</span>邮箱配置<small style="opacity:.6">IMAP/SMTP</small></div>
+    <div class="menu-group">AI 测评</div>
+    <div class="menu-item" data-panel="ai-summary" onclick="go(this,'ai-summary')"><span class="icon">📊</span>Token 消耗汇总</div>
+    <div class="menu-item" data-panel="ai-detail" onclick="go(this,'ai-detail')"><span class="icon">📋</span>Token 消耗明细</div>
+    <div class="menu-group">更多功能 (规划中)</div>
+    <div class="menu-item" onclick="toast('该功能按规划图后续迭代')"><span class="icon">📄</span>会议纪要</div>
+    <div class="menu-item" onclick="toast('该功能按规划图后续迭代')"><span class="icon">📑</span>文档:标书比稿</div>
+    <div class="menu-item" onclick="toast('该功能按规划图后续迭代')"><span class="icon">📈</span>数据:报表图表</div>
+    <div class="menu-item" onclick="toast('该功能按规划图后续迭代')"><span class="icon">💬</span>客服:RAG FAQ</div>
+    <div class="menu-item" onclick="toast('该功能按规划图后续迭代')"><span class="icon">🧾</span>审批辅助</div>
+  </div>
+  <div class="sidebar-footer" id="side-footer">数据库: AiWork@MySQL</div>
+</div>
+
+<!-- ================= 右侧展示区 ================= -->
+<div class="main">
+  <div class="topbar">
+    <h2 id="panel-title">工作台</h2>
+    <span class="sys-chip" id="sys-chip">加载中…</span>
+    <button class="btn-primary" onclick="refreshAll()">刷新</button>
+  </div>
+  <div class="content">
+
+    <!-- 工作台 -->
+    <div class="panel active" id="p-dashboard">
+      <div class="stat-grid" id="stat-grid"></div>
+      <div class="card" style="margin-top:16px">
+        <h3>📬 最近邮件</h3>
+        <table><thead><tr><th>ID</th><th>来往方</th><th>主题</th><th>分类</th><th>紧急</th><th>状态</th><th>时间</th></tr></thead>
+        <tbody id="recent-body"><tr><td colspan="7" class="muted">加载中…</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- AI 测评: Token 消耗汇总 -->
+    <div class="panel" id="p-ai-summary">
+      <div class="card">
+        <h3>📊 Token 消耗汇总
+          <select id="sum-days" style="width:130px;margin-left:auto" onchange="loadAiSummary()">
+            <option value="1">近 1 天</option>
+            <option value="7" selected>近 7 天</option>
+            <option value="30">近 30 天</option>
+            <option value="0">全部时间</option>
+          </select>
+          <select id="sum-real" style="width:150px" onchange="loadAiSummary()">
+            <option value="0">全部(含估算)</option>
+            <option value="1">仅真实计费</option>
+          </select>
+          <button class="btn-primary" onclick="loadAiSummary()">刷新</button>
+          <button class="btn-ok" onclick="backfill()">🔧 补录历史</button>
+        </h3>
+        <div class="muted" id="sum-meta" style="margin-bottom:10px">加载中…</div>
+        <div class="stat-grid" id="sum-stats"></div>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3>🤖 按模型</h3>
+          <table><thead><tr><th>模型</th><th>调用</th><th>输入</th><th>输出</th><th>合计</th><th>成本</th><th>估算</th><th>均耗时</th></tr></thead>
+          <tbody id="sum-model"><tr><td colspan="8" class="muted">加载中…</td></tr></tbody></table>
+        </div>
+        <div class="card">
+          <h3>🧩 按场景</h3>
+          <table><thead><tr><th>场景</th><th>调用</th><th>输入</th><th>输出</th><th>合计</th><th>成本</th><th>失败</th><th>估算</th></tr></thead>
+          <tbody id="sum-scene"><tr><td colspan="8" class="muted">加载中…</td></tr></tbody></table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📈 每日消耗趋势 (合计 token)</h3>
+        <div class="bars" id="sum-bars"></div>
+      </div>
+      <div class="card">
+        <h3>🔥 消耗最高的邮件 TOP 10</h3>
+        <table><thead><tr><th>邮件ID</th><th>主题</th><th>场景</th><th>调用</th><th>合计 token</th><th>成本</th></tr></thead>
+        <tbody id="sum-top"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- AI 测评: Token 消耗明细 -->
+    <div class="panel" id="p-ai-detail">
+      <div class="card">
+        <h3>📋 Token 消耗明细
+          <span class="muted" id="det-stat" style="font-weight:normal"></span>
+          <button class="btn-primary" style="margin-left:auto" onclick="loadAiDetail()">刷新</button>
+        </h3>
+        <div class="filter-bar">
+          <select id="det-days" onchange="loadAiDetail(0)">
+            <option value="1">近 1 天</option>
+            <option value="7" selected>近 7 天</option>
+            <option value="30">近 30 天</option>
+            <option value="0">全部时间</option>
+          </select>
+          <select id="det-scene" onchange="loadAiDetail(0)">
+            <option value="">全部场景</option>
+            <option value="email_analyze">收信分析</option>
+            <option value="email_redraft">按意见重拟</option>
+            <option value="other">其他</option>
+          </select>
+          <select id="det-ok" onchange="loadAiDetail(0)">
+            <option value="">全部状态</option>
+            <option value="1">成功</option>
+            <option value="0">失败</option>
+          </select>
+          <select id="det-real" onchange="loadAiDetail(0)">
+            <option value="">全部(含估算)</option>
+            <option value="1">仅真实计费</option>
+          </select>
+          <select id="det-model" onchange="loadAiDetail(0)"><option value="">全部模型</option></select>
+          <input id="det-kw" placeholder="搜索邮件主题/场景" style="width:200px"
+                 onkeydown="if(event.key==='Enter') loadAiDetail(0)">
+          <select id="det-limit" onchange="loadAiDetail(0)">
+            <option>50</option><option selected>100</option><option>200</option>
+          </select>
+        </div>
+        <table>
+          <thead><tr><th>时间</th><th>场景</th><th>模型</th><th>关联邮件</th>
+            <th>输入</th><th>输出</th><th>合计</th><th>成本(¥)</th><th>耗时</th><th>状态</th></tr></thead>
+          <tbody id="det-body"><tr><td colspan="10" class="muted">加载中…</td></tr></tbody>
+        </table>
+        <div class="pager">
+          <span class="muted" id="det-page"></span>
+          <button class="btn-primary" onclick="loadAiDetail(-1)">上一页</button>
+          <button class="btn-primary" onclick="loadAiDetail(1)">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 收件箱 -->
+    <div class="panel" id="p-inbox">
+      <div class="card">
+        <h3>📥 收件箱
+          <button class="btn-primary" onclick="fetchNow()" id="btn-fetch">📨 立即收信</button>
+          <span class="muted" id="fetch-info" style="font-weight:normal"></span>
+          <select id="filter-dir" style="width:110px;margin-left:auto" onchange="loadInbox(true)">
+            <option value="">全部方向</option>
+            <option value="in">📥 收件</option>
+            <option value="out">📤 发件</option>
+          </select>
+          <select id="filter-status" style="width:140px" onchange="loadInbox(true)">
+            <option value="">全部状态</option>
+            <option value="pending">待处理</option>
+            <option value="drafting">已起草</option>
+            <option value="need_human">需人工</option>
+            <option value="replied">已回复</option>
+            <option value="closed">已关闭</option>
+          </select>
+          <select id="filter-read" style="width:120px" onchange="loadInbox(true)">
+            <option value="">全部已读状态</option>
+            <option value="1">● 未读</option>
+            <option value="0">○ 已读</option>
+          </select>
+          <button class="btn-no" onclick="rescanSpam()">🔍 检测垃圾</button>
+          <button class="btn-no" onclick="cleanupAtts()" title="清理孤儿附件: 邮件已删除的附件记录、超期未认领的临时上传、磁盘上没人引用的文件">🧹 清理附件</button>
+          <label class="muted" style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:normal">
+            <input type="checkbox" id="show-spam" onchange="loadInbox(true)" style="width:auto"> 显示垃圾邮件
+          </label>
+        </h3>
+        <div class="muted" id="spam-info" style="margin-bottom:8px"></div>
+        <table><thead><tr><th>状态</th><th>ID</th><th>方向</th><th>对方/发件人</th><th>收件邮箱</th><th>主题</th><th>AI 摘要</th><th>分类</th><th>紧急</th><th>AI消耗</th><th>邮件状态</th><th>操作</th></tr></thead>
+        <tbody id="inbox-body"><tr><td colspan="12" class="muted">加载中…</td></tr></tbody></table>
+        <div class="pager">
+          <span class="muted" id="inbox-page"></span>
+          <select id="inbox-limit" style="width:110px" onchange="loadInbox(true)">
+            <option value="20">20 条/页</option>
+            <option value="50">50 条/页</option>
+            <option value="100">100 条/页</option>
+          </select>
+          <button class="btn-primary" id="btn-prev" onclick="inboxPrev()">上一页</button>
+          <button class="btn-primary" id="btn-next" onclick="inboxNext()">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 发信 -->
+    <div class="panel" id="p-compose">
+      <div class="card" style="max-width:760px">
+        <h3>✍️ 发送邮件</h3>
+        <div class="row">
+          <div><label>发件邮箱 (用哪个账号发出)</label>
+            <select id="c-from"><option value="">加载中…</option></select>
+          </div>
+          <div><label>收件人</label><input id="c-to" placeholder="name@example.com"></div>
+        </div>
+        <div class="row">
+          <div><label>主题</label><input id="c-subject" placeholder="邮件主题"></div>
+        </div>
+        <label>正文</label>
+        <textarea id="c-body" style="min-height:160px" placeholder="邮件正文…"></textarea>
+        <label>附件 (可选, 可多选)</label>
+        <div id="c-atts" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;min-height:24px"></div>
+        <input type="file" id="c-file" multiple onchange="composePick(this)" style="font-size:12px;color:#6b7280">
+        <div class="muted" style="font-size:12px;margin-top:6px">
+          支持 pdf / word / excel / 图片 / 压缩包等; 单文件 ≤15MB, 合计 ≤20MB; exe、bat 等可执行文件一律拒绝
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+          <button class="btn-primary" onclick="composeSubmit()">✓ 直接发送</button>
+          <span class="muted">发送后无法撤回; 已发送记录可在收件箱按「发件」方向查看</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 邮箱配置 IMAP/SMTP (一个邮箱一条) -->
+    <div class="panel" id="p-mailbox">
+      <div class="card">
+        <h3>📮 邮箱配置
+          <span class="muted" style="font-weight:normal">一个邮箱一条, 收信(IMAP)+发信(SMTP)可同填; 密码填「授权码」不是登录密码</span>
+        </h3>
+        <div class="muted" id="mailbox-active" style="margin-bottom:10px">正在读取生效状态…</div>
+        <table><thead><tr><th>ID</th><th>名称</th><th>服务商</th><th>账号</th><th>授权码</th><th>收信IMAP</th><th>发信SMTP</th><th>启用</th><th>操作</th></tr></thead>
+        <tbody id="mailbox-body"><tr><td colspan="9" class="muted">加载中…</td></tr></tbody></table>
+      </div>
+
+      <div class="card" style="max-width:960px">
+        <h3 id="mbx-form-title">➕ 新增邮箱配置</h3>
+        <input type="hidden" id="mbx-id">
+        <div class="row">
+          <div><label>配置名称</label><input id="mbx-name" placeholder="如: 公司客服邮箱"></div>
+          <div><label>邮箱服务商 (一键填充收发参数)</label>
+            <select id="mbx-provider" onchange="onProviderChange()">
+              <option value="">— 请选择 —</option>
+              <option value="qq">QQ 邮箱</option>
+              <option value="exmail">腾讯企业邮 (企业微信)</option>
+              <option value="163">163 网易邮箱</option>
+              <option value="gmail">Gmail</option>
+              <option value="outlook">Outlook / Office365</option>
+              <option value="custom">自定义</option>
+            </select>
+          </div>
+        </div>
+        <div class="muted" id="mbx-hint" style="font-size:12px;margin:-2px 0 8px;color:#b45309"></div>
+        <div class="row">
+          <div><label>邮箱账号</label><input id="mbx-user" placeholder="you@example.com"></div>
+          <div><label>授权码</label><input id="mbx-pass" type="password" placeholder="邮箱设置里生成的授权码, 不是登录密码; 编辑时留空=不修改"></div>
+        </div>
+
+        <div style="border-top:1px dashed #d1d5db;margin:14px 0 4px"></div>
+        <div class="row">
+          <div><label>📥 收信 IMAP 服务器 (不填则不收信)</label><input id="mbx-imap-host" placeholder="imap.163.com"></div>
+          <div class="row" style="gap:10px">
+            <div><label>端口</label><input id="mbx-imap-port" type="number" value="993" style="width:90px"></div>
+            <div><label>SSL</label><select id="mbx-imap-ssl" style="width:150px"><option value="1">是</option><option value="0">否(STARTTLS)</option></select></div>
+            <div style="display:flex;align-items:flex-end"><button class="btn-ok" onclick="mboxTest('imap')">测试收信</button></div>
+          </div>
+        </div>
+        <div class="row">
+          <div><label>轮询间隔(秒)</label><input id="mbx-poll" type="number" value="60" style="width:120px"></div>
+          <div></div>
+        </div>
+
+        <div style="border-top:1px dashed #d1d5db;margin:14px 0 4px"></div>
+        <div class="row">
+          <div><label>📤 发信 SMTP 服务器 (不填则不能发信)</label><input id="mbx-smtp-host" placeholder="smtp.163.com"></div>
+          <div class="row" style="gap:10px">
+            <div><label>端口</label><input id="mbx-smtp-port" type="number" value="465" style="width:90px"></div>
+            <div><label>SSL</label><select id="mbx-smtp-ssl" style="width:150px"><option value="1">是</option><option value="0">否(STARTTLS)</option></select></div>
+            <div style="display:flex;align-items:flex-end"><button class="btn-ok" onclick="mboxTest('smtp')">测试发信</button></div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div><label>启用 (启用后 AI 收发优先用此配置)</label>
+            <select id="mbx-enabled"><option value="1">启用</option><option value="0" selected>停用</option></select>
+          </div>
+          <div><label title="收取后自动把真实邮箱里的这封邮件标为已读 (IMAP \Seen)">收取后同步已读
+            <select id="mbx-mark-read"><option value="1">同步</option><option value="0" selected>不同步</option></select>
+          </label></div>
+          <div><label>备注</label><input id="mbx-remark" placeholder="选填"></div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+          <button class="btn-primary" onclick="mailboxSave()">保存</button>
+          <button class="btn-no" onclick="mailboxReset()">清空/新增</button>
+          <span class="muted">测试连接需先保存</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 人工确认 -->
+    <div class="panel" id="p-confirm">
+      <div class="card">
+        <h3>🙋 人工确认队列
+          <select id="filter-act" style="width:150px" onchange="loadConfirm(true)">
+            <option value="waiting">待确认</option>
+            <option value="rejected">待完善</option>
+            <option value="sent">已发送</option>
+            <option value="all">全部</option>
+          </select>
+          <span class="muted" style="font-weight:normal">AI 的回复/发信全部在此审批; 驳回后打开邮件「详情」, 点「🤖 让 AI 重写」可按意见重写, 邮件 <b>不会消失</b></span>
+        </h3>
+        <table><thead><tr><th>ID</th><th>状态</th><th>收件人</th><th>主题</th><th>正文</th><th>审批意见</th><th>时间</th><th>操作</th></tr></thead>
+        <tbody id="confirm-body"><tr><td colspan="8" class="muted">加载中…</td></tr></tbody></table>
+        <div class="pager">
+          <span class="muted" id="act-page"></span>
+          <select id="act-limit" style="width:110px" onchange="loadConfirm(true)">
+            <option value="20">20 条/页</option>
+            <option value="50">50 条/页</option>
+            <option value="100">100 条/页</option>
+          </select>
+          <button class="btn-primary" id="btn-act-prev" onclick="actPrev()">上一页</button>
+          <button class="btn-primary" id="btn-act-next" onclick="actNext()">下一页</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 邮件详情/回复 弹窗 -->
+<div id="mail-mask" onclick="if(event.target===this) mailClose()"
+     style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:60;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:22px 24px;width:min(900px,94vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.2)">
+    <h3 id="md-title" style="font-size:16px;color:#1f2937;margin-bottom:6px"></h3>
+    <div class="muted" id="md-meta" style="margin-bottom:12px;line-height:1.7"></div>
+    <div style="flex:1;overflow-y:auto;min-height:120px;border:1px solid #eef0f3;border-radius:8px;padding:12px 14px;background:#fafbfc">
+      <div style="font-size:12px;color:#6b7280;margin-bottom:4px">AI 摘要</div>
+      <div id="md-summary" style="font-size:13px;color:#374151;margin-bottom:12px"></div>
+      <div style="font-size:12px;color:#6b7280;margin-bottom:4px">原文</div>
+      <pre class="body" id="md-raw" style="max-width:none;margin-bottom:6px"></pre>
+      <div style="font-size:12px;color:#6b7280;margin:12px 0 6px">这封邮件带的附件</div>
+      <div id="md-files" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+    </div>
+    <div style="border-top:1px solid #eef0f3;margin-top:14px;padding-top:10px">
+      <div style="display:flex;gap:12px;align-items:flex-end">
+        <div style="flex:1">
+          <label style="margin-top:0">回复给</label>
+          <input id="md-to" placeholder="收件人邮箱">
+        </div>
+        <div style="flex:2">
+          <label style="margin-top:0">回复正文 (已预填 AI 草稿, 可直接编辑)</label>
+          <input id="md-subject" placeholder="主题">
+        </div>
+      </div>
+      <textarea id="md-reply" style="min-height:150px;font-size:14px;line-height:1.7;margin-top:6px"></textarea>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+        <span style="font-size:12px;color:#6b7280">随回复发送的附件</span>
+        <input type="file" id="md-file" multiple onchange="mailPick(this)" style="font-size:12px;color:#6b7280">
+      </div>
+      <div id="md-atts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;min-height:22px"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px">
+        <button class="btn-no" onclick="mailClose()">关闭</button>
+        <button class="btn-primary" id="md-redraft" onclick="mailRedraft()">🤖 让 AI 重写</button>
+        <button class="btn-ok" onclick="mailReply()">✓ 发送</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 完善/编辑回复 弹窗 -->
+<div id="modal-mask" onclick="if(event.target===this) modalClose()"
+     style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:60;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:22px 24px;width:min(760px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.2)">
+    <h3 id="m-title" style="font-size:16px;color:#1f2937;margin-bottom:6px"></h3>
+    <div class="muted" id="m-meta" style="margin-bottom:10px"></div>
+    <label style="margin-top:0">回复正文 (已预填 AI 草稿, 可直接编辑完善)</label>
+    <textarea id="m-body" style="min-height:320px;font-size:14px;line-height:1.7"></textarea>
+    <label>完善意见 (可选, 记录本次改了什么; 下次让 AI 重写时也会参考)</label>
+    <input id="m-note" placeholder="例如: 语气太生硬 / 把时间改成下周三 / 加上联系人电话">
+    <label>附件 (可移除已有, 也可追加新文件)</label>
+    <div id="m-atts" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;min-height:22px"></div>
+    <input type="file" id="m-file" multiple onchange="modalPick(this)" style="font-size:12px;color:#6b7280">
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+      <button class="btn-no" onclick="modalClose()">取消</button>
+      <button class="btn-primary" onclick="modalSave(false)">💾 保存修改 (回待确认)</button>
+      <button class="btn-ok" onclick="modalSave(true)">✓ 保存并发送</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = location.origin;
+let $ = s => document.querySelector(s);
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function go(el, panel){
+  document.querySelectorAll('.menu-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  $('#p-'+panel).classList.add('active');
+  $('#panel-title').textContent = el.textContent.trim().replace(/\\d+$/,'');
+  if(panel==='inbox') loadInbox();
+  if(panel==='confirm') loadConfirm();
+  if(panel==='mailbox') loadMailbox();
+  if(panel==='dashboard') loadDashboard();
+  if(panel==='ai-summary') loadAiSummary();
+  if(panel==='ai-detail') loadAiDetail(0);
+  if(panel==='compose'){ loadSenders(); renderComposeAtts(); }
+}
+
+// 审批队列入口已全部移除(现全直发); openConfirm 保留备用, 可从控制台调用
+function openConfirm(){
+  document.querySelectorAll('.menu-item').forEach(i=>i.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  $('#p-confirm').classList.add('active');
+  $('#panel-title').textContent = '🙋 人工确认';
+  loadConfirm();
+}
+
+async function api(path, opts){
+  const r = await fetch(API+path, opts ? {headers:{'Content-Type':'application/json'},...opts} : undefined);
+  if(!r.ok){ const e = await r.json().catch(()=>({detail:r.statusText})); throw new Error(e.detail||JSON.stringify(e)); }
+  return r.json();
+}
+
+function tag(v){ return `<span class="tag ${v||''}">${v}</span>`; }
+function esc(s){ return (s??'').toString().replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- 系统状态 ---------- */
+async function loadStatus(){
+  try{
+    const s = await api('/status');
+    const t = s.token_today || {};
+    $('#sys-chip').innerHTML = `模型 <b>${s.llm_provider}${s.llm_key_configured?'':'(未配Key,降级模式)'}</b> · 邮件 <b>${Object.values(s.email_stats).reduce((a,b)=>a+b,0)}</b> 封 · SMTP ${s.smtp_configured?'已配':'演练'} · 今日 token <b>${(t.tokens||0).toLocaleString('en-US')}</b> (${(t.calls||0)}次)`;
+    $('#side-footer').textContent = '数据库: ' + s.db;
+  }catch(e){ $('#sys-chip').textContent = '后端未连接'; }
+}
+
+/* ---------- 工作台 ---------- */
+async function loadDashboard(){
+  try{
+    const s = await api('/status');
+    const st = s.email_stats;
+    const get = k => st[k]||0;
+    $('#stat-grid').innerHTML = `
+      <div class="stat"><div class="num">${Object.values(st).reduce((a,b)=>a+b,0)}</div><div class="label">邮件总量</div></div>
+      <div class="stat"><div class="num">${s.spam_blocked||0}</div><div class="label">已拦截垃圾 (不计入收件箱)</div></div>`;
+    const list = await api('/email/list?limit=10');
+    $('#recent-body').innerHTML = list.items.map(m=>{
+      const out = m.direction==='out';
+      const peer = out ? `📤 → ${esc(m.recipients||m.sender||'')}` : `📥 ${esc(m.sender||'')}`;
+      return `<tr><td>${m.id}</td><td style="max-width:200px">${peer}</td><td>${esc(m.subject)}</td>
+      <td>${esc(m.category)||'—'}</td><td>${tag(m.urgency)}</td><td>${tag(m.status)}</td>
+      <td class="muted">${(m.created_at||'').slice(5,16)}</td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">暂无邮件</td></tr>';
+  }catch(e){ toast('加载失败: '+e.message); }
+}
+
+/* ---------- AI 测评: Token 消耗 ---------- */
+let detOffset = 0;
+function fmt(n){ return (n||0).toLocaleString('en-US'); }
+function money(c){ return '¥' + Number(c||0).toFixed(4); }
+
+async function backfill(){
+  if(!confirm('给记账上线前入库的历史邮件, 按正文字数补一条「估算」token 记录?\n\n' +
+              '估算值与真实计费会有偏差, 记录会打上「估算」标记, 可用「仅真实计费」筛选排除。')) return;
+  try{
+    const r = await api('/ai/usage/backfill', {method:'POST'});
+    toast(r.msg); loadAiSummary();
+  }catch(e){ toast('补录失败: '+e.message); }
+}
+
+async function loadAiSummary(){
+  const days = $('#sum-days').value, real = $('#sum-real').value;
+  try{
+    const s = await api(`/ai/usage/summary?days=${days}&real=${real}`);
+    const o = s.overview;
+    const est = real==='1' ? '' :
+      ` · 其中 <b>${fmt(o.estimated_calls)}</b> 条为字数估算补录` +
+      (o.estimated_calls ? ' <span class="tag drafting">估算</span>' : '');
+    $('#sum-meta').innerHTML =
+      `供应商 <b>${esc(s.provider)}</b> / 模型 <b>${esc(s.model)}</b>` +
+      (s.key_configured ? '' : ' <b style="color:#dc2626">(未配 Key, 降级模式)</b>') +
+      ` · 单价 输入 ¥${s.price.in}/百万 · 输出 ¥${s.price.out}/百万 token` +
+      ` · 范围: <b>${days==0 ? '全部时间' : '近 '+days+' 天'}</b>` + est;
+    $('#sum-stats').innerHTML = `
+      <div class="stat"><div class="num">${fmt(o.calls)}</div><div class="label">调用次数</div></div>
+      <div class="stat"><div class="num">${fmt(o.prompt_tokens)}</div><div class="label">输入 token</div></div>
+      <div class="stat"><div class="num">${fmt(o.completion_tokens)}</div><div class="label">输出 token</div></div>
+      <div class="stat"><div class="num">${fmt(o.total_tokens)}</div><div class="label">合计 token</div></div>
+      <div class="stat"><div class="num cost">${money(o.cost)}</div><div class="label">预估成本</div></div>
+      <div class="stat"><div class="num">${fmt(o.avg_latency_ms)}<span style="font-size:14px">ms</span></div><div class="label">平均耗时</div></div>
+      <div class="stat"><div class="num">${fmt(o.avg_tokens_per_call)}</div><div class="label">单次均 token</div></div>
+      <div class="stat hl"><div class="num">${fmt(o.fail_calls)} / ${fmt(o.fallback_calls)}</div><div class="label">失败 / 降级(无Key)</div></div>`;
+
+    $('#sum-model').innerHTML = s.by_model.map(m=>`<tr>
+      <td><b>${esc(m.model)}</b><div class="muted">${esc(m.provider)}</div></td>
+      <td class="mono">${fmt(m.calls)}</td><td class="mono">${fmt(m.prompt_tokens)}</td>
+      <td class="mono">${fmt(m.completion_tokens)}</td><td class="mono"><b>${fmt(m.total_tokens)}</b></td>
+      <td class="cost mono">${money(m.cost)}</td>
+      <td>${m.estimated_calls ? `<span class="tag drafting">含估算 ${m.estimated_calls}</span>`
+                              : '<span class="muted">—</span>'}</td>
+      <td class="mono">${m.avg_latency_ms}ms</td></tr>`).join('')
+      || '<tr><td colspan="8" class="muted">暂无调用记录</td></tr>';
+    $('#sum-scene').innerHTML = s.by_scene.map(m=>`<tr>
+      <td>${esc(m.scene_label)}<div class="muted">${esc(m.scene)}</div></td>
+      <td class="mono">${fmt(m.calls)}</td><td class="mono">${fmt(m.prompt_tokens)}</td>
+      <td class="mono">${fmt(m.completion_tokens)}</td><td class="mono"><b>${fmt(m.total_tokens)}</b></td>
+      <td class="cost mono">${money(m.cost)}</td>
+      <td>${m.fail_calls ? '<span class="tag rejected">'+m.fail_calls+'</span>' : '<span class="muted">0</span>'}</td>
+      <td>${m.estimated_calls ? '<span class="tag drafting">'+m.estimated_calls+'</span>' : '<span class="muted">0</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="8" class="muted">暂无调用记录</td></tr>';
+
+    const dy = s.by_day || [];
+    const max = Math.max(1, ...dy.map(d=>d.total_tokens));
+    $('#sum-bars').innerHTML = dy.length ? dy.map(d=>{
+      const h = Math.max(3, Math.round(d.total_tokens / max * 88));
+      return `<div class="bar-col" title="${d.day} · ${d.calls} 次 · ${d.total_tokens} token · ${money(d.cost)}">
+        <span class="bar-v">${d.total_tokens}</span>
+        <div class="bar" style="height:${h}px"></div>
+        <span class="bar-x">${d.day.slice(5)}</span></div>`;
+    }).join('') : '<div class="muted" style="padding:24px">该时间段内暂无调用记录 (去收件箱点「立即收信」即可产生数据)</div>';
+
+    $('#sum-top').innerHTML = s.top_emails.map(t=>`<tr>
+      <td>#${t.email_id}</td>
+      <td style="max-width:420px" title="${esc(t.subject)}">${esc(t.subject)||'—'}</td>
+      <td>${esc(t.scene==='email_analyze'?'收信分析':t.scene==='email_redraft'?'按意见重拟':t.scene)}</td>
+      <td class="mono">${fmt(t.calls)}</td><td class="mono"><b>${fmt(t.total_tokens)}</b></td>
+      <td class="cost mono">${money(t.cost)}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">暂无数据</td></tr>';
+  }catch(e){ toast('加载失败: '+e.message); }
+}
+
+async function fillModels(){
+  if($('#det-model').options.length > 1) return;
+  try{
+    const s = await api('/ai/usage/summary?days=0');
+    s.by_model.forEach(m=>{
+      const o = document.createElement('option');
+      o.value = m.model; o.textContent = m.model;
+      $('#det-model').appendChild(o);
+    });
+  }catch(e){}
+}
+
+async function loadAiDetail(step){
+  const lim = parseInt($('#det-limit').value) || 100;
+  if(step === 1 || step === -1) detOffset = Math.max(0, detOffset + step * lim);
+  else if(step === 0) detOffset = 0;
+  await fillModels();
+  const p = new URLSearchParams({days:$('#det-days').value, limit:lim, offset:detOffset});
+  if($('#det-scene').value) p.set('scene', $('#det-scene').value);
+  if($('#det-ok').value)    p.set('ok',    $('#det-ok').value);
+  if($('#det-real').value)  p.set('real',  $('#det-real').value);
+  if($('#det-model').value) p.set('model', $('#det-model').value);
+  if($('#det-kw').value.trim()) p.set('kw', $('#det-kw').value.trim());
+  try{
+    const r = await api('/ai/usage/detail?'+p);
+    $('#det-stat').textContent =
+      `筛选出 ${r.stat.calls} 次调用 · 合计 ${fmt(r.stat.total_tokens)} token · 成本 ${money(r.stat.cost)}`;
+    $('#det-body').innerHTML = r.items.map(it=>{
+      const st = !it.ok ? `<span class="tag rejected" title="${esc(it.error)}">失败</span>`
+        : it.fallback ? '<span class="tag waiting">降级·无Key</span>'
+        : it.estimated ? '<span class="tag drafting">估算补录</span>'
+        : '<span class="tag sent">成功</span>';
+      const ref = it.ref_type==='email' && it.ref_id
+        ? `<a href="javascript:void(0)" onclick="viewMail(${it.ref_id})" title="${esc(it.ref_title)}">#${it.ref_id} ${esc((it.ref_title||'').slice(0,18))}</a>`
+        : '<span class="muted">—</span>';
+      return `<tr><td class="muted mono">${it.created_at.slice(5)}</td>
+        <td>${esc(it.scene_label)}</td>
+        <td class="muted">${esc(it.model)}${it.estimated?' <span class="tag drafting">估算</span>':''}</td>
+        <td style="max-width:230px">${ref}</td>
+        <td class="mono">${fmt(it.prompt_tokens)}</td>
+        <td class="mono">${fmt(it.completion_tokens)}</td>
+        <td class="mono"><b>${fmt(it.total_tokens)}</b></td>
+        <td class="cost mono">${money(it.cost)}</td>
+        <td class="mono">${it.latency_ms}ms</td>
+        <td>${st}</td></tr>`;
+    }).join('') || '<tr><td colspan="10" class="muted">暂无记录 (去收件箱点「立即收信」, AI 分析邮件后这里就有数据)</td></tr>';
+    const from = r.total ? detOffset + 1 : 0;
+    $('#det-page').textContent = `共 ${fmt(r.total)} 条 · 当前显示第 ${fmt(from)} - ${fmt(detOffset + r.items.length)} 条`;
+  }catch(e){ toast('加载失败: '+e.message); }
+}
+
+/* ---------- 收件箱 ---------- */
+async function loadFetchInfo(){
+  try{
+    const s = await api('/email/fetch_status');
+    const n = s.mailbox_count || 0;
+    const txt = n
+      ? `监控 ${n} 个邮箱 · 邮箱端未读 ${s.unread||0} 封` +
+        ` <span title="这是 QQ/163 网页邮箱里未点开的数量; 与下方列表的 ● 已读标记是两回事——列表未读指「有没有在本后台点开过详情」">(网页邮箱口径, 点此说明)</span> · ` +
+        (s.mailboxes||[]).map(m=>`${m.mailbox}(${m.unread??0})`).join(' / ')
+      : '未配置 IMAP, 不会自动收信 (去「邮箱配置」填收信服务器后启用)';
+    $('#fetch-info').innerHTML = txt;
+    $('#fetch-info').style.color = s.last_error ? '#dc2626' : '#9ca3af';
+  }catch(e){}
+}
+async function fetchNow(){
+  const b=$('#btn-fetch'); b.disabled=true; b.textContent='收取中…';
+  try{
+    const r = await api('/email/fetch_now', {method:'POST'});
+    toast(r.msg); loadInbox(true); loadBadges(); loadFetchInfo();
+  }catch(e){ toast('收信失败: '+e.message); }
+  b.disabled=false; b.textContent='📨 立即收信';
+}
+let inboxOffset = 0, inboxTotal = 0, inboxLimit = 20, inboxUnread = 0;
+async function loadInbox(reset){
+  if(reset === true) inboxOffset = 0;
+  loadFetchInfo(); loadSpamInfo();
+  const p = {limit: inboxLimit, offset: inboxOffset};
+  if($('#filter-status').value) p.status = $('#filter-status').value;
+  if($('#filter-dir').value)    p.direction = $('#filter-dir').value;
+  if($('#filter-read').value)   p.unread = $('#filter-read').value;
+  p.spam = $('#show-spam').checked ? 'all' : '0';   // 默认把垃圾邮件挡在列表外
+  try{
+    const list = await api('/email/list?'+new URLSearchParams(p));
+    inboxTotal = list.total ?? list.count;
+    inboxUnread = list.unread_total ?? 0;
+    inboxLimit = list.limit || inboxLimit;
+    renderInboxPager();
+    $('#inbox-body').innerHTML = list.items.map(m=>{
+      const out = m.direction==='out';
+      const peer = out ? (m.recipients||'') : (m.sender||'');
+      const tok = m.ai_calls
+        ? `<span class="mono" title="AI 处理 ${m.ai_calls} 次, 成本 ${money(m.ai_cost)}">${m.ai_calls}次/${fmt(m.ai_tokens)}</span>`
+        : '<span class="muted" title="这封邮件没有经过 AI 处理(记账上线前入库, 或正文由人工撰写)">—</span>';
+      const spamTag = m.is_spam
+        ? `<span class="tag rejected" title="${esc(m.spam_reason||'')}">垃圾</span>` : '';
+      const unread = !m.is_read;
+      const dot = unread
+        ? `<span title="未读, 点击标为已读" style="color:#1677ff;cursor:pointer;font-size:15px" onclick="toggleRead(${m.id},1)">●</span>`
+        : `<span title="已读, 点击标为未读" style="color:#c7cbd1;cursor:pointer;font-size:15px" onclick="toggleRead(${m.id},0)">○</span>`;
+      return `<tr${m.is_spam?' style="opacity:.55"':''} class="${unread?'unread-row':''}">
+      <td style="width:34px;text-align:center">${dot}</td>
+      <td class="mono">${m.id}</td>
+      <td>${out?'📤 发件':'📥 收件'}</td>
+      <td style="max-width:170px">${esc(peer)}</td>
+      <td class="muted">${esc(m.owner)||'—'}</td>
+      <td style="max-width:200px">${unread?'<b>':''}${esc(m.subject)}${unread?'</b>':''} ${spamTag}${m.attach_count?`<span class="muted" title="这封邮件有 ${m.attach_count} 个附件, 点查看可下载" style="font-size:12px">📎${m.attach_count}</span>`:''}</td>
+      <td style="max-width:240px" class="muted">${esc(m.summary)}</td>
+      <td>${esc(m.category)||'—'}</td><td>${tag(m.urgency)}</td>
+      <td>${tok}</td><td>${tag(m.status)}</td>
+      <td><div class="actions-cell">
+        <button class="btn-primary" onclick="viewMail(${m.id})">详情</button>
+        ${m.is_spam
+          ? `<button class="btn-primary" onclick="markSpam(${m.id},0)">↩ 恢复</button>`
+          : `<button class="btn-no" onclick="markSpam(${m.id},1)" title="标记为垃圾邮件, 从列表移出">🚫</button>`}
+      </div></td></tr>`;
+    }).join('') || '<tr><td colspan="12" class="muted">暂无邮件</td></tr>';
+  }catch(e){ toast('加载失败: '+e.message); }
+}
+
+function renderInboxPager(){
+  const pages = Math.max(1, Math.ceil(inboxTotal / inboxLimit));
+  const cur = Math.floor(inboxOffset / inboxLimit) + 1;
+  $('#inbox-page').innerHTML =
+    `共 <b>${fmt(inboxTotal)}</b> 条 · 未读 <b style="color:#1677ff">${fmt(inboxUnread)}</b> · 第 ${cur}/${pages} 页`;
+  $('#btn-prev').disabled = inboxOffset <= 0;
+  $('#btn-next').disabled = inboxOffset + inboxLimit >= inboxTotal;
+}
+function inboxPrev(){ inboxOffset = Math.max(0, inboxOffset - inboxLimit); loadInbox(); }
+function inboxNext(){ inboxOffset += inboxLimit; loadInbox(); }
+async function toggleRead(id, cur){
+  try{
+    await api(`/email/${id}/read?value=${cur?0:1}`, {method:'POST'});
+    loadInbox();
+  }catch(e){ toast('操作失败: '+e.message); }
+}
+
+let MAIL_ID = null, MAIL_SUBJECT = '';
+async function viewMail(id){
+  try{
+    const [m, u] = await Promise.all([
+      api('/email/'+id),
+      api('/email/'+id+'/usage').catch(()=>null)
+    ]);
+    MAIL_ID = id;
+    MAIL_SUBJECT = m.subject || '';
+    const subj = MAIL_SUBJECT.toLowerCase().startsWith('re:') ? MAIL_SUBJECT : 'Re: '+MAIL_SUBJECT;
+    $('#md-title').innerHTML = `邮件 #${id}` +
+      (m.is_spam ? ' <span class="tag rejected">垃圾</span>' : '') +
+      ` <span class="muted" style="font-size:12px;font-weight:normal">${esc(MAIL_SUBJECT)}</span>`;
+    $('#md-meta').innerHTML =
+      `${m.direction==='out'?'📤 发件':'📥 收件'} · 发件人 <b>${esc(m.sender)}</b>` +
+      ` · 收件邮箱 ${esc(m.owner||'—')}` +
+      ` · 分类 <b>${esc(m.category)||'—'}</b> / 紧急 ${m.urgency}` +
+      (u && u.calls ? ` · AI 消耗 ${u.calls} 次 / ${fmt(u.total_tokens)} token (${money(u.cost)})` : '');
+    $('#md-summary').textContent = m.summary || '(无)';
+    $('#md-raw').textContent = m.body || '(空)';
+    $('#md-to').value = m.sender || '';
+    $('#md-subject').value = subj;
+    $('#md-reply').value = m.ai_reply || '';
+    renderMailFiles(m.attachments || []);
+    MAIL_ATTS = []; renderMailAtts();
+    $('#mail-mask').style.display = 'flex';
+  }catch(e){ toast('加载失败: '+e.message); }
+  loadInbox();          // 打开详情即已读, 刷新列表标记
+}
+function mailClose(){ $('#mail-mask').style.display='none'; MAIL_ID=null; }
+async function mailReply(){
+  if(!MAIL_ID) return;
+  const to=$('#md-to').value.trim(), subj=$('#md-subject').value.trim(), body=$('#md-reply').value.trim();
+  if(!to) return toast('请填写收件人邮箱');
+  if(!body) return toast('回复内容不能为空');
+  const atts = attPayload(MAIL_ATTS);
+  const attTxt = atts.length ? `\n附件: ${MAIL_ATTS.map(a=>a.filename).join('、')}` : '';
+  if(!confirm(`确认直接发送这封回复?\n\n收件人: ${to}\n主题: ${subj}${attTxt}\n\n发出后无法撤回。`)) return toast('已取消');
+  try{
+    const r = await api(`/email/reply/${MAIL_ID}`, {method:'POST',
+      body: JSON.stringify({to, subject:subj, body, need_human:false, attachments: atts})});
+    toast(r.result || ('已发送' + (r.attachments ? `, 附件 ${r.attachments} 个` : '')));
+    mailClose(); loadInbox(); loadBadges();
+  }catch(e){ toast('发送失败: '+e.message); }
+}
+async function mailRedraft(){
+  if(!MAIL_ID) return;
+  const b = $('#md-redraft'); b.disabled = true; b.textContent = 'AI 重写中…';
+  try{
+    const r = await api(`/email/redraft/${MAIL_ID}`, {method:'POST', body: JSON.stringify({note:''})});
+    toast(r.msg);
+    await viewMail(MAIL_ID);        // 重新拉取, 弹窗里直接看到新草稿
+    loadBadges();
+  }catch(e){ toast('AI 回复失败: '+e.message); }
+  b.disabled = false; b.textContent = '🤖 让 AI 重写';
+}
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    if(MODAL_ACT) modalClose();
+    else if(MAIL_ID) mailClose();
+  }
+});
+
+/* ---------- 附件 (前端读成 base64 直传, 不依赖 multipart) ---------- */
+const ATT_MAX_FILE  = 15 * 1024 * 1024;
+const ATT_MAX_TOTAL = 20 * 1024 * 1024;
+const ATT_BLOCK_RE  = /\.(exe|bat|cmd|com|scr|msi|vbs|js|jse|wsf|ps1|sh|dll|jar|lnk|hta)$/i;
+let COMPOSE_ATTS = [], MAIL_ATTS = [], MODAL_ATTS = [];
+
+function fmtSize(n){
+  n = n || 0;
+  if(n >= 1048576) return (n / 1048576).toFixed(1) + 'MB';
+  if(n >= 1024) return Math.round(n / 1024) + 'KB';
+  return n + 'B';
+}
+function attHtml(a, delCall){
+  const name = a.id
+    ? `<a href="/attachment/${a.id}" target="_blank" style="color:#2563eb;text-decoration:none">${esc(a.filename)}</a>`
+    : esc(a.filename);
+  return `<span style="display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:14px;padding:3px 10px;font-size:12px;color:#334155">📎 ${name} <span style="color:#94a3b8">${fmtSize(a.size)}</span><b style="cursor:pointer;color:#dc2626;font-weight:400;margin-left:2px" title="移除" onclick="${delCall}">×</b></span>`;
+}
+function attRead(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=> res(String(r.result || '').split(',')[1] || '');
+    r.onerror = ()=> rej(new Error('读取失败'));
+    r.readAsDataURL(file);
+  });
+}
+async function attPick(input, bucket, render){
+  const files = [...(input.files || [])];
+  input.value = '';
+  for(const f of files){
+    if(ATT_BLOCK_RE.test(f.name)){ toast(`已拒绝 ${f.name}: 不允许发送可执行文件`); continue; }
+    if(f.size > ATT_MAX_FILE){ toast(`已拒绝 ${f.name}: 单文件超过 15MB`); continue; }
+    if(bucket.reduce((a,b)=>a+(b.size||0),0) + f.size > ATT_MAX_TOTAL){
+      toast(`已跳过 ${f.name}: 附件合计超过 20MB`); continue;
+    }
+    const b64 = await attRead(f).catch(()=> '');
+    if(!b64){ toast('读取失败: ' + f.name); continue; }
+    bucket.push({filename: f.name, content_b64: b64, mime: f.type || '', size: f.size});
+  }
+  render();
+}
+function attPayload(bucket){          // 只传新加的(带 base64), 服务端已有的靠 attachment_ids 保留
+  return bucket.filter(a=> !a.id)
+               .map(a=> ({filename: a.filename, content_b64: a.content_b64, mime: a.mime || ''}));
+}
+
+/* 发信面板 */
+function renderComposeAtts(){
+  $('#c-atts').innerHTML = COMPOSE_ATTS.length
+    ? COMPOSE_ATTS.map((a,i)=> attHtml(a, `composeDrop(${i})`)).join('')
+    : '<span class="muted" style="font-size:12px">未添加附件</span>';
+}
+function composePick(el){ attPick(el, COMPOSE_ATTS, renderComposeAtts); }
+function composeDrop(i){ COMPOSE_ATTS.splice(i,1); renderComposeAtts(); }
+
+/* 邮件详情弹窗: 原邮件附件(只读) + 随回复发送的附件 */
+function renderMailAtts(){
+  $('#md-atts').innerHTML = MAIL_ATTS.length
+    ? MAIL_ATTS.map((a,i)=> attHtml(a, `mailDrop(${i})`)).join('')
+    : '<span class="muted" style="font-size:12px">未添加附件</span>';
+}
+function mailPick(el){ attPick(el, MAIL_ATTS, renderMailAtts); }
+function mailDrop(i){ MAIL_ATTS.splice(i,1); renderMailAtts(); }
+function renderMailFiles(list){
+  $('#md-files').innerHTML = (list && list.length)
+    ? list.map(a=> attHtml(a, 'void 0')).join('')
+    : '<span class="muted" style="font-size:12px">无</span>';
+}
+
+/* 完善弹窗: 已有附件可移除, 也可追加 */
+function renderModalAtts(){
+  const html = MODAL_ATTS.map((a,i)=>{
+    const del = a.id ? `attDelServer(${a.id})` : `modalDrop(${i})`;
+    return attHtml(a, del);
+  }).join('');
+  $('#m-atts').innerHTML = html || '<span class="muted" style="font-size:12px">无附件</span>';
+}
+function modalPick(el){ attPick(el, MODAL_ATTS, renderModalAtts); }
+function modalDrop(i){ MODAL_ATTS.splice(i,1); renderModalAtts(); }
+async function attDelServer(id){
+  if(!confirm('从这封待发邮件里移除该附件?')) return;
+  try{
+    await api('/attachment/'+id, {method:'DELETE'});
+    MODAL_ATTS = MODAL_ATTS.filter(a=> a.id !== id);
+    renderModalAtts(); loadConfirm(); toast('附件已移除');
+  }catch(e){ toast('移除失败: '+e.message); }
+}
+
+/* ---------- 发信 ---------- */
+async function loadSenders(){
+  try{
+    const r = await api('/mailbox/senders');
+    const sel = $('#c-from');
+    const keep = sel.value;
+    sel.innerHTML = r.items.length
+      ? r.items.map(m=>`<option value="${m.id}">${esc(m.name)} — ${esc(m.username)}</option>`).join('')
+      : '<option value="">(无可用发信邮箱, 请先到「邮箱配置」启用并填 SMTP)</option>';
+    if(keep && [...sel.options].some(o=>o.value===keep)) sel.value = keep;
+  }catch(e){ $('#c-from').innerHTML = '<option value="">(读取失败)</option>'; }
+}
+async function composeSubmit(){
+  const to=$('#c-to').value.trim(), subject=$('#c-subject').value.trim(), body=$('#c-body').value.trim();
+  if(!to||!body) return toast('收件人和正文不能为空');
+  const mailbox_id = parseInt($('#c-from').value) || null;
+  if(!mailbox_id) return toast('请选择发件邮箱 (没有就去「邮箱配置」新增并启用)');
+  const fromTxt = $('#c-from').selectedOptions[0].textContent;
+  const atts = attPayload(COMPOSE_ATTS);
+  const attTxt = atts.length ? `\n附件: ${COMPOSE_ATTS.map(a=>a.filename).join('、')}` : '';
+  if(!confirm(`确认直接发送这封邮件?\n\n发件: ${fromTxt}\n收件: ${to}\n主题: ${subject}${attTxt}\n\n发出后无法撤回。`)) return toast('已取消');
+  try{
+    const r = await api('/email/send_draft', {method:'POST', body: JSON.stringify({to, subject, body, need_human:false, mailbox_id, attachments: atts})});
+    toast(r.result || ('已发送 (发件: '+(r.sender||'')+')' + (r.attachments ? `, 附件 ${r.attachments} 个` : '')));
+    $('#c-to').value=''; $('#c-subject').value=''; $('#c-body').value='';
+    COMPOSE_ATTS = []; renderComposeAtts();
+    loadBadges();
+  }catch(e){ toast('发送失败: '+e.message); }
+}
+
+/* ---------- 人工确认 ---------- */
+const ACT_TAG = {waiting:'drafting', sent:'sent', rejected:'need_human'};
+const ACT_TXT = {waiting:'待确认', sent:'已发送', rejected:'待完善'};
+const ACT_CACHE = {};           // id -> 待办对象, 供确认弹窗显示详情
+let actOffset = 0, actLimit = 20, actTotal = 0;
+async function loadConfirm(reset){
+  if(reset === true) actOffset = 0;
+  try{
+    const st = $('#filter-act').value;
+    const list = await api(`/actions?status=${st}&limit=${actLimit}&offset=${actOffset}`);
+    actTotal = list.total ?? list.count;
+    actLimit = list.limit || actLimit;
+    list.items.forEach(a => ACT_CACHE[a.id] = a);
+    $('#confirm-body').innerHTML = list.items.map(a=>{
+      const p = a.payload||{};
+      const done = a.status!=='waiting';
+      const del = `<button class="btn-no" onclick="delAction(${a.id})" title="从确认队列删除, 邮件仍保留">🗑</button>`;
+      const ops = done
+        ? (a.status==='rejected'
+            ? `<button class="btn-primary" onclick="openRefine(${a.id})">✎ 完善重提</button>
+               <button class="btn-ok" onclick="review(${a.id},'approve')">✓ 直接发送</button>${del}`
+            : `<span class="muted">已由 ${esc(a.reviewed_by||'')} 处理</span>${del}`)
+        : `<button class="btn-ok" onclick="review(${a.id},'approve')">✓ 通过发送</button>
+           <button class="btn-no" onclick="openRefine(${a.id})">✎ 完善</button>${del}`;
+      const atts = a.attachments || [];
+      const attLine = atts.length
+        ? `<div style="margin-top:4px;font-size:12px;color:#2563eb">📎 ` +
+          atts.map(x=>`<a href="/attachment/${x.id}" target="_blank" style="color:#2563eb;text-decoration:none">${esc(x.filename)}</a>`).join('、') +
+          `</div>`
+        : '';
+      return `<tr><td>${a.id}</td>
+      <td>${tag(ACT_TAG[a.status]||'closed')}${ACT_TXT[a.status]||a.status}</td>
+      <td style="max-width:160px">${esc(p.to)}</td>
+      <td style="max-width:200px">${esc(p.subject)}${attLine}</td>
+      <td><pre class="body">${esc(p.body)}</pre></td>
+      <td class="muted" style="max-width:150px">${esc(a.review_note||'')}</td>
+      <td class="muted">${((a.reviewed_at||a.created_at)||'').slice(5,16)}</td>
+      <td><div class="actions-cell">${ops}</div></td></tr>`;
+    }).join('') || `<tr><td colspan="8" class="muted">${st==='waiting'?'队列为空, 暂无待确认动作 🎉':'该状态下暂无记录'}</td></tr>`;
+    renderActPager();
+  }catch(e){ toast('加载失败: '+e.message); }
+}
+
+function renderActPager(){
+  const pages = Math.max(1, Math.ceil(actTotal / actLimit));
+  const cur = Math.floor(actOffset / actLimit) + 1;
+  $('#act-page').innerHTML = `共 <b>${fmt(actTotal)}</b> 条 · 第 ${cur}/${pages} 页`;
+  $('#btn-act-prev').disabled = actOffset <= 0;
+  $('#btn-act-next').disabled = actOffset + actLimit >= actTotal;
+}
+function actPrev(){ actOffset = Math.max(0, actOffset - actLimit); loadConfirm(); }
+function actNext(){ actOffset += actLimit; loadConfirm(); }
+
+async function delAction(id){
+  const a = ACT_CACHE[id] || {};
+  const p = a.payload || {};
+  if(!confirm(`从确认队列删除待办 #${id}?\n\n收件人: ${p.to||''}\n主题: ${p.subject||''}\n\n` +
+              `待办记录会被删除, 邮件本身仍保留在收件箱(打开「详情」可重新回复)。`)) return toast('已取消');
+  try{
+    const r = await api('/actions/'+id, {method:'DELETE'});
+    toast(r.msg);
+    const newTotal = actTotal - 1;                       // 删完这页可能空了, 自动回退一页
+    if(actOffset > 0 && actOffset >= newTotal) actOffset = Math.max(0, actOffset - actLimit);
+    loadConfirm(); loadBadges();
+  }catch(e){ toast('删除失败: '+e.message); }
+}
+
+async function review(id, action){
+  const a = ACT_CACHE[id] || {};
+  const p = a.payload || {};
+  // 完善走 openRefine 弹窗(可编辑草稿); 这里只剩「通过发送」—— 真发邮件, 强制二次确认
+  if(!confirm(`确认通过并发送这封邮件?\n\n收件人: ${p.to||''}\n主题: ${p.subject||''}\n\n` +
+              `点击「确定」后将立即通过 SMTP 发出, 无法撤回。`)) return toast('已取消, 未发送');
+  try{
+    const r = await api(`/actions/${id}/review`, {method:'POST', body: JSON.stringify({action:'approve', reviewer:'admin'})});
+    toast('已通过并发送: '+r.send_result);
+    loadConfirm(); loadBadges();
+  }catch(e){ toast('操作失败: '+e.message); }
+}
+
+/* ---------- 完善/编辑弹窗 (预填 AI 草稿, 直接改) ---------- */
+let MODAL_ACT = null;
+function openRefine(id){
+  const a = ACT_CACHE[id];
+  if(!a) return toast('记录不存在, 请刷新');
+  const p = a.payload || {};
+  MODAL_ACT = {id, payload: p};
+  $('#m-title').textContent = `完善待办 #${id}${a.status==='rejected' ? ' (待完善)' : ''}`;
+  $('#m-meta').textContent = `收件人: ${p.to||''} · 主题: ${p.subject||''}`;
+  $('#m-body').value = p.body || '';
+  $('#m-note').value = '';
+  MODAL_ATTS = (a.attachments || []).map(x=>({...x}));   // 已有附件(带 id, 可移除)
+  renderModalAtts();
+  $('#modal-mask').style.display = 'flex';
+  $('#m-body').focus();
+}
+function modalClose(){ $('#modal-mask').style.display='none'; MODAL_ACT=null; }
+async function modalSave(send){
+  if(!MODAL_ACT) return;
+  const body = $('#m-body').value.trim();
+  const note = $('#m-note').value.trim();
+  if(!body) return toast('正文不能为空');
+  const {id, payload} = MODAL_ACT;
+  const edited = {to: payload.to||'', subject: payload.subject||'', body,
+                  need_human:true, mailbox_id: payload.mailbox_id||null,
+                  attachments: attPayload(MODAL_ATTS)};
+  try{
+    if(send){
+      const n = (payload.attachment_ids||[]).length + edited.attachments.length;
+      if(!confirm(`确认按当前正文发送?\n\n收件人: ${edited.to}\n主题: ${edited.subject}` +
+                  (n ? `\n附件: ${n} 个` : '') + `\n\n发出后无法撤回。`)) return;
+      const r = await api(`/actions/${id}/review`, {method:'POST',
+        body: JSON.stringify({action:'approve', reviewer:'admin', note, edited_payload: edited})});
+      toast('已通过并发送: '+r.send_result);
+    }else{
+      const r = await api(`/actions/${id}/resubmit`, {method:'POST',
+        body: JSON.stringify({action:'resubmit', reviewer:'admin',
+                              note: note || '人工编辑完善', edited_payload: edited})});
+      toast('已保存修改, 待办回「待确认」');
+    }
+    modalClose(); loadConfirm(); loadInbox(); loadBadges();
+  }catch(e){ toast('操作失败: '+e.message); }
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && MODAL_ACT) modalClose(); });
+
+/* ---------- 邮箱配置 IMAP/SMTP ---------- */
+const MAIL_PROVIDERS = {  // imap:[host,port,ssl], smtp:[host,port,ssl], tip: 选到该服务商时的提醒
+  qq:      {label:'QQ 邮箱',              imap:['imap.qq.com',993,1],           smtp:['smtp.qq.com',465,1],
+            tip:'授权码 = QQ 邮箱「设置 → 账号 → POP3/IMAP/SMTP 服务」里生成的 16 位码'},
+  exmail:  {label:'腾讯企业邮(企业微信)',   imap:['imap.exmail.qq.com',993,1],    smtp:['smtp.exmail.qq.com',465,1],
+            tip:'企业邮需管理员在后台开启 IMAP/SMTP, 密码即邮箱密码或客户端专用密码'},
+  '163':   {label:'163 网易邮箱',          imap:['imap.163.com',993,1],          smtp:['smtp.163.com',465,1],
+            tip:'授权码 = 163 邮箱「设置 → POP3/SMTP/IMAP」里开启并生成的授权密码'},
+  gmail:   {label:'Gmail',                imap:['imap.gmail.com',993,1],        smtp:['smtp.gmail.com',587,0],
+            tip:'Gmail 三步: ①Google 账号开「两步验证」 ②生成「应用专用密码」(16位)填到授权码 ' +
+                '③Gmail 设置里启用 IMAP。国内网络需能访问 Google (代理/VPN)'},
+  outlook: {label:'Outlook / Office365',  imap:['outlook.office365.com',993,1], smtp:['smtp.office365.com',587,0],
+            tip:'若账号开了两步验证, 需在 Microsoft 账号里生成「应用密码」再填到授权码'},
+};
+function onProviderChange(){
+  const prov = MAIL_PROVIDERS[$('#mbx-provider').value];
+  if(!prov){ $('#mbx-hint').textContent = ''; return; }   // 自定义/未选: 保留手动填写
+  const [ih,ip,is] = prov.imap, [sh,sp,ss] = prov.smtp;
+  $('#mbx-imap-host').value=ih; $('#mbx-imap-port').value=ip; $('#mbx-imap-ssl').value=String(is);
+  $('#mbx-smtp-host').value=sh; $('#mbx-smtp-port').value=sp; $('#mbx-smtp-ssl').value=String(ss);
+  $('#mbx-hint').textContent = '💡 ' + (prov.tip || '');
+}
+function mailboxReset(){
+  ['#mbx-id','#mbx-name','#mbx-user','#mbx-pass','#mbx-remark',
+   '#mbx-imap-host','#mbx-smtp-host'].forEach(s=>$(s).value='');
+  $('#mbx-provider').value=''; $('#mbx-poll').value=60;
+  $('#mbx-imap-port').value=993; $('#mbx-imap-ssl').value='1';
+  $('#mbx-smtp-port').value=465; $('#mbx-smtp-ssl').value='1';
+  $('#mbx-enabled').value='0'; $('#mbx-mark-read').value='0';
+  $('#mbx-hint').textContent='';
+  $('#mbx-form-title').textContent='➕ 新增邮箱配置';
+}
+function setProviderHint(){
+  const p = MAIL_PROVIDERS[$('#mbx-provider').value];
+  $('#mbx-hint').textContent = p ? '💡 ' + (p.tip || '') : '';
+}
+function detectProvider(host){
+  for(const [k,v] of Object.entries(MAIL_PROVIDERS))
+    if(v.imap[0]===host || v.smtp[0]===host) return k;
+  return 'custom';
+}
+function mailboxEdit(id){
+  api('/mailbox/config').then(d=>{
+    const c = d.items.find(x=>x.id===id); if(!c) return;
+    $('#mbx-id').value=c.id; $('#mbx-name').value=c.name;
+    $('#mbx-provider').value=detectProvider(c.imap_host || c.smtp_host);
+    $('#mbx-user').value=c.username; $('#mbx-pass').value='';
+    $('#mbx-imap-host').value=c.imap_host||''; $('#mbx-imap-port').value=c.imap_port||993; $('#mbx-imap-ssl').value=String(c.imap_ssl??1);
+    $('#mbx-smtp-host').value=c.smtp_host||''; $('#mbx-smtp-port').value=c.smtp_port||465; $('#mbx-smtp-ssl').value=String(c.smtp_ssl??1);
+    $('#mbx-poll').value=c.poll_interval||60; $('#mbx-enabled').value=String(c.enabled);
+    $('#mbx-mark-read').value=String(c.mark_read??0);
+    $('#mbx-remark').value=c.remark||'';
+    setProviderHint();
+    $('#mbx-form-title').textContent='✏️ 编辑配置 #'+id+' (授权码留空表示不修改)';
+    window.scrollTo(0,document.body.scrollHeight);
+  });
+}
+async function loadMailbox(){
+  api('/status').then(s=>{
+    const imap = (s.imap_accounts||[]).join('、') || '未配置(不收信)';
+    $('#mailbox-active').innerHTML =
+      `当前生效 · 收信 <b>${esc(imap)}</b> · 默认发信 <b>${esc(s.smtp_account||'未配置(演练模式)')}</b>` +
+      ` <span class="muted">（共 ${s.mailbox_total} 条配置，启用 ${s.mailbox_enabled} 条；` +
+      `停用的不参与；回复邮件时用「收到它的那个邮箱」发，默认发信号码只用于主动发信）</span>`;
+  }).catch(()=>{});
+  try{
+    const d = await api('/mailbox/config');
+    $('#mailbox-body').innerHTML = d.items.map(c=>{
+      const prov = (MAIL_PROVIDERS[c.provider]||{}).label || c.provider || '自定义';
+      const imap = c.imap_host ? `<span class="tag sent">✅ ${esc(c.imap_host)}:${c.imap_port}</span>` : '<span class="tag closed">未配</span>';
+      const smtp = c.smtp_host ? `<span class="tag drafting">✅ ${esc(c.smtp_host)}:${c.smtp_port}</span>` : '<span class="tag closed">未配</span>';
+      return `<tr><td>${c.id}</td><td>${esc(c.name)}</td><td>${esc(prov)}</td>
+      <td>${esc(c.username)}</td><td class="muted">${esc(c.password)}</td>
+      <td>${imap}</td><td>${smtp}</td>
+      <td>${c.enabled?'<span class="tag sent">启用</span>':'<span class="tag closed">停用</span>'}${c.mark_read?' <span class="tag drafting" title="收取后同步真实邮箱已读">📖已读同步</span>':''}</td>
+      <td><div class="actions-cell">
+        <button class="btn-primary" onclick="mailboxEdit(${c.id})">编辑</button>
+        <button class="btn-ok" onclick="mboxTest('both',${c.id})">测试</button>
+        <button class="btn-ok" onclick="mboxFetch(${c.id})">收信</button>
+        <button class="btn-no" onclick="mailboxDel(${c.id})">删除</button>
+      </div></td></tr>`;
+    }).join('') || '<tr><td colspan="9" class="muted">暂无配置, 请在下方新增 (服务商选一下, 收发参数自动填)</td></tr>';
+  }catch(e){ toast('加载失败: '+e.message); }
+}
+async function mailboxSave(){
+  const body = {
+    name: $('#mbx-name').value.trim(), provider: $('#mbx-provider').value||'custom',
+    username: $('#mbx-user').value.trim(), password: $('#mbx-pass').value,
+    imap_host: $('#mbx-imap-host').value.trim(), imap_port: parseInt($('#mbx-imap-port').value)||993,
+    imap_ssl: $('#mbx-imap-ssl').value==='1', poll_interval: parseInt($('#mbx-poll').value)||60,
+    smtp_host: $('#mbx-smtp-host').value.trim(), smtp_port: parseInt($('#mbx-smtp-port').value)||465,
+    smtp_ssl: $('#mbx-smtp-ssl').value==='1',
+    enabled: $('#mbx-enabled').value==='1', mark_read: $('#mbx-mark-read').value==='1',
+    remark: $('#mbx-remark').value.trim()
+  };
+  if(!body.name||!body.username) return toast('名称和邮箱账号不能为空');
+  if(!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(body.username))
+    return toast('邮箱账号格式不对: 应形如 name@qq.com (检查是否把 . 打成了 ,)');
+  if(!body.imap_host && !body.smtp_host) return toast('IMAP 和 SMTP 至少填一个');
+  try{
+    const id = $('#mbx-id').value;
+    const r = id ? await api('/mailbox/config/'+id, {method:'PUT', body:JSON.stringify(body)})
+                 : await api('/mailbox/config', {method:'POST', body:JSON.stringify(body)});
+    toast(r.msg); $('#mbx-id').value = id || r.id;
+    $('#mbx-form-title').textContent='✏️ 编辑配置 #'+$('#mbx-id').value+' (授权码留空表示不修改)';
+    $('#mbx-pass').value=''; loadMailbox(); loadStatus();
+  }catch(e){ toast('保存失败: '+e.message); }
+}
+async function mboxTest(which, id){
+  id = id || $('#mbx-id').value;
+  if(!id) return toast('请先保存配置, 再测试连接');
+  try{
+    const r = await api(`/mailbox/config/${id}/test?which=${which}`, {method:'POST'});
+    toast((r.ok?'✅ ':'❌ ')+r.msg);
+  }catch(e){ toast('测试失败: '+e.message); }
+}
+async function mailboxDel(id){ if(!confirm('确认删除该配置?')) return; await api('/mailbox/config/'+id,{method:'DELETE'}); toast('已删除'); loadMailbox(); }
+async function mboxFetch(id){
+  try{ const r = await api(`/email/fetch_now?mailbox_id=${id}`,{method:'POST'}); toast(r.msg); loadInbox(); loadBadges(); }
+  catch(e){ toast('收信失败: '+e.message); }
+}
+/* ---------- 垃圾邮件 ---------- */
+async function loadSpamInfo(){
+  try{
+    const r = await api('/email/list?spam=1&limit=200');
+    const n = r.count || 0;
+    $('#spam-info').textContent = n
+      ? `已拦截 ${n} 封垃圾邮件 (AI 判定或人工标记), 不显示在列表中 — 勾选「显示垃圾邮件」可查看/恢复`
+      : '暂无被拦截的垃圾邮件';
+  }catch(e){}
+}
+async function markSpam(id, value){
+  if(value && !confirm(`把邮件 #${id} 标记为垃圾邮件?\n\n标记后它会从收件箱列表移出并归档, 若有待审批也会一并撤回。`)) return toast('已取消');
+  try{
+    const r = await api(`/email/${id}/spam?value=${value}`,{method:'POST'});
+    toast(r.msg); loadInbox(); loadBadges(); loadConfirm();
+  }catch(e){ toast('操作失败: '+e.message); }
+}
+async function rescanSpam(){
+  if(!confirm('让 AI 对「还没判过垃圾」的历史收件重新检测一遍?\n\n只处理未检测过的邮件, 会产生 token 消耗 (可在 AI 测评里看到)。')) return;
+  try{
+    const r = await api('/email/rescan_spam?limit=30',{method:'POST'});
+    toast(r.msg); loadInbox();
+  }catch(e){ toast('检测失败: '+e.message); }
+}
+
+/* ---------- 附件清理 (孤儿记录/临时上传/无人引用的磁盘文件) ---------- */
+async function cleanupAtts(){
+  try{
+    const p = await api('/attachments/cleanup');
+    const lines = [
+      `当前附件: 记录 ${p.rows} 条 / 占用 ${fmtSize(p.rows_bytes)} / 磁盘文件 ${p.disk_files} 个`,
+      `· 邮件已删除的孤儿记录: ${p.dead_rows} 条 (${fmtSize(p.dead_bytes)})`,
+      `· 超 ${p.days} 天未认领的临时上传: ${p.tmp_rows} 条`,
+      `· 磁盘上无人引用的文件: ${p.orphan_files} 个 (${fmtSize(p.orphan_files_bytes)})`,
+      `· 记录还在但文件已丢失: ${p.missing_files} 条 (只报告, 不自动处理)`,
+    ];
+    if(p.samples && p.samples.length) lines.push('', '示例: ' + p.samples.join('、'));
+    if(!p.dead_rows && !p.tmp_rows && !p.orphan_files){
+      return toast('很干净, 没有需要清理的附件');
+    }
+    if(!confirm('附件清理预览\n\n' + lines.join('\n') + '\n\n确认执行清理? (只删上面三类, 其余不动)')) return toast('已取消');
+    const r = await api('/attachments/cleanup', {method:'POST'});
+    toast(r.msg);
+    loadInbox();
+  }catch(e){ toast('清理失败: '+e.message); }
+}
+
+/* ---------- 徽标 & 轮询 ---------- */
+async function loadBadges(){
+  try{
+    const [st, acts, un] = await Promise.all([
+      api('/email/fetch_status'),
+      api('/actions?status=waiting'),
+      api('/email/list?unread=1&limit=1')      // 本系统未读(默认已排除垃圾邮件)
+    ]);
+    const b = $('#bdg-inbox');
+    b.textContent = (un.unread_total ?? '') || '';   // 角标 = 收件箱内(不含垃圾)的系统未读
+    b.title = `收件箱内未读 ${un.unread_total ?? 0} 封 (不含已拦截垃圾)` +
+      `\n邮箱端未读 ${st.unread ?? 0} 封 (QQ/163 网页邮箱口径, 与角标无关)`;
+    const bc = $('#bdg-confirm'); if(bc) bc.textContent = acts.count || ''; // 待人工确认数
+  }catch(e){}
+}
+function refreshAll(){ loadStatus(); loadDashboard(); loadBadges(); loadFetchInfo(); loadSenders(); }
+refreshAll();
+setInterval(()=>{
+  loadBadges(); loadFetchInfo();
+  if($('#p-inbox').classList.contains('active')) loadInbox();   // 停在收件箱时自动刷新
+  if($('#p-ai-summary').classList.contains('active')) loadAiSummary();
+  if($('#p-ai-detail').classList.contains('active')) loadAiDetail();
+}, 15000);
+</script>
+</body>
+</html>

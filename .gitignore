@@ -1,0 +1,21 @@
+# 环境变量 (含密钥/密码, 绝不提交)
+.env
+.env.local
+.env.*.local
+
+# 运行时产物
+server.log
+*.log
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 邮件附件 (用户真实数据)
+attachments/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
