@@ -5,13 +5,16 @@ FastAPI 单文件接口 + 后台管理界面。数据库 MySQL `AiWork`（自动
 ## 启动
 
 ```bash
-cd D:/htdocs/Agent-Ai/AI-work
+cd D:/htdocs/Agent-Ai/Ai-work
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+copy .env.example .env
 python main.py
 # 后台管理  http://127.0.0.1:8310/admin
 # 接口文档  http://127.0.0.1:8310/docs
 ```
 
-依赖: `pip install fastapi "uvicorn[standard]" httpx pymysql pydantic`
+依赖已列在 `requirements.txt`。`start.bat` 在缺少依赖时也会自动安装。
 
 ## 环境变量
 
